@@ -70,6 +70,7 @@ import { createDailyUpdateReminder } from "./daily-update-reminder.js";
 import { setLanguage, t } from "./localization.js";
 import { initialMusicState, normalizeMusicState, applyMusicLyrics, applyMusicScore } from "./music-runtime-state.js";
 import { DIAGNOSTICS_ENABLED, createDiagnosticsRecorder, buildDiagnosticReport, diagnosticReportText } from "./diagnostics.js";
+import { LUME_LITE_BUILD } from "./build-config.js";
 const bridge = createBridge();
 const diagnosticsRecorder = createDiagnosticsRecorder({enabled:DIAGNOSTICS_ENABLED});
 const announcedDiagnosticMismatches=new Set();
@@ -463,6 +464,9 @@ function receiveNotes(message) {
   syncNotesControls();
 }
 function render() {
+  if (LUME_LITE_BUILD && !["desktopBeauty","dock","dynamicIsland","icons","applicationSettings","unavailable"].includes(state.view)) {
+    state = {...state, view:"desktopBeauty", history:[]};
+  }
   interactionMotion.capture();
   radialShortcut.cancel();
   dockSummonShortcut.cancel();
@@ -690,6 +694,7 @@ function continueWallpaperPreview() {
   playWallpaperPreviewAttempt(lease,media,source,candidate);
 }
 function ensureWallpaperCatalog() {
+  if (LUME_LITE_BUILD) return;
   if (!["home","wallpaperOfficial","wallpaperDetail","search","music"].includes(state.view) || state.wallpaperCatalogRequested ||
     ["loading","saving","unavailable"].includes(state.wallpaperStatus) || state.wallpaper.catalogStatus==="loading") return;
   state=reduce(state,{type:"wallpaper-catalog-requested"});
@@ -697,6 +702,7 @@ function ensureWallpaperCatalog() {
   else if (state.wallpaper.catalogError==="WALLPAPER_CATALOG_CACHED") requestWallpaper("refreshVideos");
 }
 function syncWallpaperStats() {
+  if (LUME_LITE_BUILD) return;
   const id=state.view==="wallpaperDetail" ? selectedWallpaper(state)?.officialId || "" : "";
   if(id===wallpaperStatsId)return;
   wallpaperStatsId=id;

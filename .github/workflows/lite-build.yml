@@ -1,0 +1,31 @@
+name: Build Lume Lite
+
+on:
+  push:
+    branches: [ "lite-build" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build and package
+        shell: pwsh
+        run: ./native-rebuild/tests/scripts/package-lite.ps1 -OutputDirectory ./artifacts -VerificationMode Quick
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumeLiteSetup-1.1.6
+          path: |
+            artifacts/*.exe
+            artifacts/*.json
+          if-no-files-found: error

@@ -1,6 +1,7 @@
 import { escapeHTML as h, back, toggle } from "./dom.js";
 import { modules, widgets, localizedItem } from "./catalog.js";
 import { t } from "./localization.js";
+import { LUME_LITE_BUILD } from "./build-config.js";
 import { wallpaperCollection, selectedWallpaper,
   wallpaperPages, wallpaperPageSize, wallpaperBytes, wallpaperNotice, wallpaperError, wallpaperEngagementError,
   wallpaperAssetFallbackUrl, wallpaperAssetPreferredUrl, wallpaperHomeItems,
@@ -95,7 +96,7 @@ export function card(item, state, isWidget = false) {
   return `<article class="Card" aria-label="${h(display.title)}${isWidget ? t("组件"," widget") : t("模块"," module")}${t("卡片"," card")}"><button class="OpenButton" data-open="${item.id}" aria-label="${h(t(`打开${display.title}设置`,`Open ${display.title} settings`))}"><h3 class="Title">${h(display.title)}</h3><p class="Description">${h(display.description)}</p></button>${isWidget || item.toggle ? `<div class="Toggle">${busyLabel}${organizerControl}</div>` : ""}</article>`;
 }
 export function catalog(state, isWidgets) {
-  return `<div class="ExperienceRoot${isWidgets ? " widget-catalog" : ""}">${isWidgets ? "" : toolbar("desktopBeauty")}<div class="MarketShell"><section class="DesktopBeautyLayout">${isWidgets ? `<div class="list-back">${back(t("返回桌面美化","Back to desktop styles"))}</div>` : ""}<div class="CardGrid" role="region" aria-label="${isWidgets ? t("组件列表","Widgets") : t("桌面美化模块","Desktop styles")}">${(isWidgets ? widgets : modules).filter(item=>!item.hidden).map((item) => card(item, state, isWidgets)).join("")}</div></section></div></div>`;
+  return `<div class="ExperienceRoot${isWidgets ? " widget-catalog" : ""}">${isWidgets || LUME_LITE_BUILD ? "" : toolbar("desktopBeauty")}<div class="MarketShell"><section class="DesktopBeautyLayout">${isWidgets ? `<div class="list-back">${back(t("返回桌面美化","Back to desktop styles"))}</div>` : ""}<div class="CardGrid" role="region" aria-label="${isWidgets ? t("组件列表","Widgets") : t("桌面美化模块","Desktop styles")}">${(isWidgets ? widgets : modules).filter(item=>!item.hidden).map((item) => card(item, state, isWidgets)).join("")}</div></section></div></div>`;
 }
 export function syncMusicDesktopControls(root,state,action='music-toggle') {
   root.querySelectorAll(`[data-action="${action}"]`).forEach(button=>{

@@ -1,4 +1,5 @@
 import { t } from "./localization.js";
+import { LUME_LITE_BUILD } from "./build-config.js";
 
 export const modules = [
   {
@@ -94,6 +95,13 @@ export const widgets = [
     description: "在桌面集中收纳快捷方式、文件与文件夹。",
   },
 ];
+
+if (LUME_LITE_BUILD) {
+  modules.forEach(item => {
+    if (!["icons", "dock", "dynamicIsland"].includes(item.id)) item.hidden = true;
+  });
+  widgets.forEach(item => { item.hidden = true; });
+}
 
 const englishItems = {
   todayTodo:["Today’s tasks","Manage today’s tasks on your desktop: complete, edit or delete them."],

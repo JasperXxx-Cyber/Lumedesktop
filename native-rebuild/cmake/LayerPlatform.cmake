@@ -23,12 +23,14 @@ lume_enable_native_warnings(lume-platform-windows)
 
 # mpv C plugin: reads protected wallpapers over a named pipe (lume:// URLs).
 # mpv fills its API function pointers when loading it; nothing links to mpv.
-add_library(lume-mpv-stream SHARED platform/windows/wallpaper/lume_mpv_stream.cpp)
+add_library(lume-mpv-stream SHARED EXCLUDE_FROM_ALL platform/windows/wallpaper/lume_mpv_stream.cpp)
 set_target_properties(lume-mpv-stream PROPERTIES PREFIX "" OUTPUT_NAME "lume-mpv-stream"
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" MSVC_RUNTIME_LIBRARY "MultiThreaded")
 target_include_directories(lume-mpv-stream PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/vendor/mpv-include)
 target_compile_definitions(lume-mpv-stream PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-add_dependencies(lume-platform-windows lume-mpv-stream)
+if(NOT LUME_LITE_BUILD)
+  add_dependencies(lume-platform-windows lume-mpv-stream)
+endif()
 
 add_library(lume-desktop-icons-windows STATIC
   platform/windows/desktop_icons/desktop_icons_port.cpp

@@ -2,6 +2,7 @@ import {enterMusic, leaveMusic} from "./music-navigation.js";
 import {initialIslandState,reduceIslandState,unavailableIslandState} from './island-state.js';
 import {dockAnimationDurationDefault,dockReflectionDefaults,dockSummonModeDefault,dockSummonShortcutDefault} from './dock.js';
 import {initialSystemFeatureState,reduceSystemFeatureState,unavailableSystemFeatureState} from './system-feature-state.js';
+import { LUME_LITE_BUILD } from "./build-config.js";
 export {taskbarDisplayedPreferences} from './system-feature-state.js';
 
 const emptyWallpaperEngagement = (revision = -1) => ({
@@ -11,7 +12,7 @@ const leavingWallpaperEngagement = (state,view) => state.view==="wallpaperDetail
   ? emptyWallpaperEngagement(state.wallpaperEngagement.revision) : state.wallpaperEngagement;
 
 export const initialState = () => ({
-  view: "home",
+  view: LUME_LITE_BUILD ? "desktopBeauty" : "home",
   history: [],
   musicReturn: null,
   slide: 0,

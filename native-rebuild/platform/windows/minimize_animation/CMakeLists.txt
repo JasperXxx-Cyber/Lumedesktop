@@ -92,7 +92,9 @@ if(NOT LUME_MINIMIZE_STANDALONE)
   add_custom_target(lume-minimize-animation-payload ALL
     DEPENDS LumeMinimizeHost "${LUME_MINIMIZE_COMPANION_HOST}" "${LUME_MINIMIZE_COMPANION_HOOK}"
             "${LUME_MINIMIZE_NOTICE}" "${LUME_MINIMIZE_SOURCES}")
-  add_dependencies(lume-minimize-animation-session lume-minimize-animation-payload)
+  if(NOT LUME_LITE_BUILD)
+    add_dependencies(lume-minimize-animation-session lume-minimize-animation-payload)
+  endif()
 endif()
 
 if(LUME_MINIMIZE_STANDALONE AND BUILD_TESTING)

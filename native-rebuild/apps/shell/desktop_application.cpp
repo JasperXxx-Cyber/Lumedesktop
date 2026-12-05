@@ -77,8 +77,28 @@
 namespace lume::shell {
 using namespace platform::windows;
 namespace {
+#ifdef LUME_LITE_BUILD
+constexpr bool kLiteBuild=true;
+#else
+constexpr bool kLiteBuild=false;
+#endif
 using lume::text::Utf8;
 using lume::text::Wide;
+bool IsLitePage(ManagerPage page){
+    if(!kLiteBuild)return false;
+    switch(page){
+    case ManagerPage::Home:
+    case ManagerPage::Dock:
+    case ManagerPage::DynamicIsland:
+    case ManagerPage::Icons:
+    case ManagerPage::ApplicationSettings:
+    case ManagerPage::Account:
+    case ManagerPage::About:
+        return false;
+    default:
+        return true;
+    }
+}
 TaskbarPaths TaskbarConfiguration(const DesktopApplicationOptions& options) {
     auto paths=options.taskbarPaths;
     if(options.verification)paths.allowSystemEffects=false;
@@ -558,28 +578,30 @@ struct DesktopApplication::State {
             if(remindersStarted)reminders.Refresh();
             if(ready&&visible)Post(todoBoard.State());
         });
-        window.ConfigureWallpaper(
-            [this](const ui::WallpaperPageCommand& command){
-                if(exiting)return;
-                if(command.action==ui::WallpaperAction::Stats||command.action==ui::WallpaperAction::Like||
-                    command.action==ui::WallpaperAction::EndStats) {
-                    if(command.action!=ui::WallpaperAction::EndStats&&!wallpaper.IsOfficialId(command.id)) {
-                        account.HandleWallpaper({ui::WallpaperAction::EndStats});return;
+        if constexpr(!kLiteBuild){
+            window.ConfigureWallpaper(
+                [this](const ui::WallpaperPageCommand& command){
+                    if(exiting)return;
+                    if(command.action==ui::WallpaperAction::Stats||command.action==ui::WallpaperAction::Like||
+                        command.action==ui::WallpaperAction::EndStats) {
+                        if(command.action!=ui::WallpaperAction::EndStats&&!wallpaper.IsOfficialId(command.id)) {
+                            account.HandleWallpaper({ui::WallpaperAction::EndStats});return;
+                        }
+                        account.HandleWallpaper(command);
                     }
-                    account.HandleWallpaper(command);
+                    else wallpaper.HandlePage(command,window.Handle());
+                },
+                wallpaper.MediaDirectory(),
+                [this](std::vector<std::wstring> paths){wallpaper.HandleDroppedFiles(std::move(paths));});
+            window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
+                if(!this->options.musicLibrary.root.empty()) {
+                    if(!musicLibrary.Import(std::move(paths)))musicLibraryCoordinator.Failure("busy");
                 }
-                else wallpaper.HandlePage(command,window.Handle());
-            },
-            wallpaper.MediaDirectory(),
-            [this](std::vector<std::wstring> paths){wallpaper.HandleDroppedFiles(std::move(paths));});
-        window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
-            if(!this->options.musicLibrary.root.empty()) {
-                if(!musicLibrary.Import(std::move(paths)))musicLibraryCoordinator.Failure("busy");
-            }
-            else if(this->options.verification)music.ImportLocalFiles(std::move(paths));
-        });
-        window.ConfigureMusicFonts(musicFonts.AssetDirectory().wstring(),
-            [this](std::wstring_view filename){return musicFonts.AssetSize(filename);});
+                else if(this->options.verification)music.ImportLocalFiles(std::move(paths));
+            });
+            window.ConfigureMusicFonts(musicFonts.AssetDirectory().wstring(),
+                [this](std::wstring_view filename){return musicFonts.AssetSize(filename);});
+        }
         window.SetInterfaceScale(applicationSettings.Preferences().interfaceScale);
         window.ConfigureThreadWake(lume::window_ids::ShellWakeMessage,[this]{DrainPendingWork();});
         window.ConfigureApplicationCommands([this](std::wstring_view message){
@@ -919,41 +941,45 @@ struct DesktopApplication::State {
         };};
         // Registration is startup order. Priorities preserve the production
         // teardown order independently of how features are declared below.
-        lifecycle.Add({"wallpaper",150,start(wallpaper),stop(wallpaper),[this]{return wallpaper.HasWork();}});
-        lifecycle.Add({"clock",290,start(clock),stop(clock),[this]{return clock->Running();}});
-        lifecycle.Add({"calendar",280,start(calendar),stop(calendar),[this]{return calendar->Running();}});
-        lifecycle.Add({"performance",250,start(performance),stop(performance),[this]{return performance.Handle()!=nullptr;}});
-        lifecycle.Add({"spectrum",260,start(spectrum),stop(spectrum),[this]{return spectrum.Handle()!=nullptr;}});
-        lifecycle.Add({"pomodoro",262,start(pomodoro),stop(pomodoro),[this]{return pomodoro.Handle()!=nullptr;}});
-        lifecycle.Add({"countdown",264,start(countdown),stop(countdown),[this]{return countdown.Handle()!=nullptr;}});
-        lifecycle.Add({"moments",266,start(moments),stop(moments),[this]{return moments.Handle()!=nullptr;}});
-        lifecycle.Add({"almanac",240,start(almanac),stop(almanac),[this]{return almanac.Handle()!=nullptr;}});
-        lifecycle.Add({"today-todo",230,start(todayTodo),stop(todayTodo),[this]{return todayTodo.Handle()!=nullptr;}});
-        lifecycle.Add({"weather",220,start(weather),stop(weather),[this]{return weather.Handle()!=nullptr;}});
-        lifecycle.Add({"organizer",210,start(organizer),stop(organizer),[this]{return organizer.Handle()!=nullptr;}});
+        if constexpr(!kLiteBuild){
+            lifecycle.Add({"wallpaper",150,start(wallpaper),stop(wallpaper),[this]{return wallpaper.HasWork();}});
+            lifecycle.Add({"clock",290,start(clock),stop(clock),[this]{return clock->Running();}});
+            lifecycle.Add({"calendar",280,start(calendar),stop(calendar),[this]{return calendar->Running();}});
+            lifecycle.Add({"performance",250,start(performance),stop(performance),[this]{return performance.Handle()!=nullptr;}});
+            lifecycle.Add({"spectrum",260,start(spectrum),stop(spectrum),[this]{return spectrum.Handle()!=nullptr;}});
+            lifecycle.Add({"pomodoro",262,start(pomodoro),stop(pomodoro),[this]{return pomodoro.Handle()!=nullptr;}});
+            lifecycle.Add({"countdown",264,start(countdown),stop(countdown),[this]{return countdown.Handle()!=nullptr;}});
+            lifecycle.Add({"moments",266,start(moments),stop(moments),[this]{return moments.Handle()!=nullptr;}});
+            lifecycle.Add({"almanac",240,start(almanac),stop(almanac),[this]{return almanac.Handle()!=nullptr;}});
+            lifecycle.Add({"today-todo",230,start(todayTodo),stop(todayTodo),[this]{return todayTodo.Handle()!=nullptr;}});
+            lifecycle.Add({"weather",220,start(weather),stop(weather),[this]{return weather.Handle()!=nullptr;}});
+            lifecycle.Add({"organizer",210,start(organizer),stop(organizer),[this]{return organizer.Handle()!=nullptr;}});
+            lifecycle.Add({"taskbar",310,start(taskbar),stop(taskbar),[this]{return taskbar.HasWork()||(taskbar.Preferences().enabled&&taskbar.Preferences().transparentTaskbar);}});
+            lifecycle.Add({"minimize",300,[this]{if(options.minimizeVisible)minimize.Restore();},stop(minimize),[this]{return minimize.Running();}});
+        }
         lifecycle.Add({"desktop-icons",200,start(desktopIcons),stop(desktopIcons),[this]{return desktopIcons.Running()||desktopIcons.HasRecovery();}});
-        lifecycle.Add({"taskbar",310,start(taskbar),stop(taskbar),[this]{return taskbar.HasWork()||(taskbar.Preferences().enabled&&taskbar.Preferences().transparentTaskbar);}});
-        lifecycle.Add({"minimize",300,[this]{if(options.minimizeVisible)minimize.Restore();},stop(minimize),[this]{return minimize.Running();}});
         lifecycle.Add({"radial",30,[this]{if(options.radialVisible)radial.Restore();},stop(radial),[this]{return radial.Running();}});
         lifecycle.Add({"dock",40,start(dock),stop(dock),[this]{return dock.Running()||dock.Snapshot().enabled;}});
         lifecycle.Add({"island",50,[this]{
             const bool english=applicationSettings.Preferences().language=="en";
             dynamicIsland.SetEnglish(english);TodoSheetWindow::SetEnglish(english);ControlCenterWindow::SetEnglish(english);dynamicIsland.Restore();
         },stop(dynamicIsland),[this]{return dynamicIsland.Running();}});
-        lifecycle.Add({"music-background",170,start(musicBackground),stop(musicBackground),[this]{return musicBackground.HasWork();}});
-        lifecycle.Add({"music-library",110,[this]{if(!options.musicLibrary.root.empty())musicLibrary.Restore();},stop(musicLibrary),[this]{return musicLibrary.HasWork();}});
-        lifecycle.Add({"music-desktop",70,[this]{if(!options.musicDesktop.path.empty()){musicDesktop.Restore();RestoreMusicDesktopExtras();}},
-            [this]{for(auto& extra:musicDesktopExtras)if(extra)extra->Shutdown();musicDesktop.Shutdown();return true;},[this]{return musicDesktop.Running();}});
-        lifecycle.Add({"notes",60,[this]{if(options.notesVisible)notes.Restore();},stop(notes),[this]{return notes.Active();}});
+        if constexpr(!kLiteBuild){
+            lifecycle.Add({"music-background",170,start(musicBackground),stop(musicBackground),[this]{return musicBackground.HasWork();}});
+            lifecycle.Add({"music-library",110,[this]{if(!options.musicLibrary.root.empty())musicLibrary.Restore();},stop(musicLibrary),[this]{return musicLibrary.HasWork();}});
+            lifecycle.Add({"music-desktop",70,[this]{if(!options.musicDesktop.path.empty()){musicDesktop.Restore();RestoreMusicDesktopExtras();}},
+                [this]{for(auto& extra:musicDesktopExtras)if(extra)extra->Shutdown();musicDesktop.Shutdown();return true;},[this]{return musicDesktop.Running();}});
+            lifecycle.Add({"notes",60,[this]{if(options.notesVisible)notes.Restore();},stop(notes),[this]{return notes.Active();}});
+            lifecycle.Add({"music-fonts",80,{},stop(musicFonts),{}});
+            lifecycle.Add({"music-save-queue",90,{},[this]{musicLibraryCoordinator.SaveQueue(music.Snapshot());return true;},{}});
+            lifecycle.Add({"music",100,{},stop(music),[this]{return music.HasWork();}});
+            lifecycle.Add({"music-online",120,{},stop(musicOnline),[this]{return musicOnline.HasWork();}});
+            lifecycle.Add({"music-accounts",130,{},stop(musicAccounts),[this]{return musicAccounts.HasWork();}});
+        }
         lifecycle.Add({"application-settings",142,start(applicationSettings),stop(applicationSettings),[this]{return applicationSettings.HasWork();}});
         lifecycle.Add({"account",143,start(account),stop(account),[this]{return account.HasWork();}});
         lifecycle.Add({"diagnostic-jobs",10,{},stop(diagnosticJobs),{}});
         lifecycle.Add({"material-permission",20,{},[this]{materialPermission.Cancel();return true;},{}});
-        lifecycle.Add({"music-fonts",80,{},stop(musicFonts),{}});
-        lifecycle.Add({"music-save-queue",90,{},[this]{musicLibraryCoordinator.SaveQueue(music.Snapshot());return true;},{}});
-        lifecycle.Add({"music",100,{},stop(music),[this]{return music.HasWork();}});
-        lifecycle.Add({"music-online",120,{},stop(musicOnline),[this]{return musicOnline.HasWork();}});
-        lifecycle.Add({"music-accounts",130,{},stop(musicAccounts),[this]{return musicAccounts.HasWork();}});
         lifecycle.Add({"update-notifications",140,{},[this]{updateNotifications.Shutdown();applicationSettings.SetUpdateObserver({});return true;},[this]{return updateNotifications.HasWork();}});
         lifecycle.Add({"settings-flush",144,{},[this]{applicationSettings.FlushPreferences();glassSettings.Flush();return true;},{}});
         lifecycle.Add({"settings-join",160,{},[this]{applicationSettings.JoinShutdown();return true;},{}});
@@ -1171,6 +1197,7 @@ struct DesktopApplication::State {
     void Navigate(){
         if(!ready||!navigation)return;
         const auto page=*navigation;navigation.reset();
+        if(IsLitePage(page)){Post(L"{\"version\":1,\"type\":\"navigate\",\"page\":\"home\"}");return;}
         if(page==ManagerPage::Home)return;
         if(page==ManagerPage::DynamicIsland){
             const auto section=std::exchange(islandSettingsSection,{});
@@ -1223,62 +1250,66 @@ struct DesktopApplication::State {
         if (!exiting) window.SetGameCovered(managerCovered);
         DrainMaterialCapturePermission();
         DrainReport();
-        while(!musicCommands.empty()) {
-            const auto command=musicCommands.front();musicCommands.pop_front();
-            if(const auto state=music.HandlePage(command))Post(*state);
+        if constexpr(!kLiteBuild){
+            while(!musicCommands.empty()) {
+                const auto command=musicCommands.front();musicCommands.pop_front();
+                if(const auto state=music.HandlePage(command))Post(*state);
+            }
+            if(const auto state=music.DrainNotification())Post(*state);
+            if(const auto state=musicAccounts.DrainNotification()){
+                Post(*state);musicOnline.AccountsChanged();
+            }
+            if(const auto state=musicOnline.DrainNotification())Post(*state);
+            musicLibraryCoordinator.Process(musicLibrary.Drain());
+            const auto snapshot=music.Snapshot();
+            if(!appliedGameIdle) {
+                FeedMusicWidgets(snapshot);
+                dynamicIsland.Update(islandMediaAdapter.Project(snapshot,dynamicIsland.Snapshot().enabled));
+            }
+            musicLibraryCoordinator.SaveQueue(snapshot);
+            for(const auto& state:musicBackground.Drain())Post(state);
         }
-        if(const auto state=music.DrainNotification())Post(*state);
-        if(const auto state=musicAccounts.DrainNotification()){
-            Post(*state);musicOnline.AccountsChanged();
-        }
-        if(const auto state=musicOnline.DrainNotification())Post(*state);
-        musicLibraryCoordinator.Process(musicLibrary.Drain());
-        const auto snapshot=music.Snapshot();
-        if(!appliedGameIdle) {
-            FeedMusicWidgets(snapshot);
-            dynamicIsland.Update(islandMediaAdapter.Project(snapshot,dynamicIsland.Snapshot().enabled));
-        }
-        musicLibraryCoordinator.SaveQueue(snapshot);
-        for(const auto& state:musicBackground.Drain())Post(state);
     }
     void PostCurrentState(){
         if(!ready||exiting)return;
-        Post(clock.State());
-        Post(calendar.State());
-        Post(performance.State());
-        Post(spectrum.State());
-        Post(pomodoro.State());
-        Post(countdown.State());
-        Post(moments.State());
-        Post(almanac.State());
-        Post(todayTodo.State());
-        Post(weather.State());
-        Post(organizer.State());
-        if(options.radialVisible)Post(radial.State());
+        if constexpr(!kLiteBuild){
+            Post(clock.State());
+            Post(calendar.State());
+            Post(performance.State());
+            Post(spectrum.State());
+            Post(pomodoro.State());
+            Post(countdown.State());
+            Post(moments.State());
+            Post(almanac.State());
+            Post(todayTodo.State());
+            Post(weather.State());
+            Post(organizer.State());
+            if(options.radialVisible)Post(radial.State());
+            Post(taskbar.State());
+            if(options.minimizeVisible)Post(minimize.State());
+            const auto wallpaperState=wallpaper.State();
+            if(!wallpaperState.empty())Post(wallpaperState);
+            Post(musicBackground.State());
+            Post(account.WallpaperState());
+            Post(music.State());
+            Post(musicAccounts.State());
+            Post(musicDesktop.State());
+            if(options.notesVisible)Post(notes.State());
+            if(!options.musicLibrary.root.empty())musicLibrary.Page();
+            if(!options.musicPreferencesPath.empty())Post(musicPreferences.State());
+        }
         Post(dock.State());
         Post(dynamicIsland.State());
         Post(dynamicIsland.NotificationsState());
         Post(glassSettings.State());
         Post(desktopIcons.State());
-        Post(taskbar.State());
-        if(options.minimizeVisible)Post(minimize.State());
-        const auto wallpaperState=wallpaper.State();
-        if(!wallpaperState.empty())Post(wallpaperState);
-        Post(musicBackground.State());
         Post(applicationSettings.State());
         Post(account.State());
-        Post(account.WallpaperState());
-        Post(music.State());
-        Post(musicAccounts.State());
-        Post(musicDesktop.State());
-        if(options.notesVisible)Post(notes.State());
-        if(!options.musicLibrary.root.empty())musicLibrary.Page();
-        if(!options.musicPreferencesPath.empty())Post(musicPreferences.State());
         ReminderStatus();
         PostDiagnosticsState();
     }
     void Open(ManagerPage page){
-        if(exiting||(!options.radialVisible&&page==ManagerPage::Radial)||(!options.minimizeVisible&&page==ManagerPage::MinimizeAnimation))return;
+        if(exiting||IsLitePage(page)||(!options.radialVisible&&page==ManagerPage::Radial)||(!options.minimizeVisible&&page==ManagerPage::MinimizeAnimation))return;
         navigation=page;
         if(visible){window.Present();Navigate();}
         else {opening=true;Wake();}
@@ -1401,17 +1432,20 @@ struct DesktopApplication::State {
                 opening=false;visible=true;ready=false;dock.Refresh();
                 window.SetInterfaceScale(applicationSettings.Preferences().interfaceScale);
                 result=window.Run(instance,[this](ui::PageCommand command){Dispatch(command);return std::wstring{};},options.verification,options.readyScript);
-                ui::MusicPageCommand closeMusic;
-                closeMusic.action=ui::MusicAction::Close;
-                music.HandlePage(closeMusic);
-                musicAccounts.CancelActive();
-                musicOnline.Cancel();
-                musicLibrary.SetVisible(false);
-                musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);
-                visible=false;ready=false;dynamicIsland.SetToolsVisible(false);dynamicIsland.ReleasePreview();radial.CancelCapture();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});dock.Refresh();
-                ui::WallpaperPageCommand releasePreview;releasePreview.action=ui::WallpaperAction::EndPreview;
-                wallpaper.HandlePage(releasePreview);
-                account.HandleWallpaper({ui::WallpaperAction::EndStats});
+                if constexpr(!kLiteBuild){
+                    ui::MusicPageCommand closeMusic;
+                    closeMusic.action=ui::MusicAction::Close;
+                    music.HandlePage(closeMusic);
+                    musicAccounts.CancelActive();
+                    musicOnline.Cancel();
+                    musicLibrary.SetVisible(false);
+                    musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);
+                    calendar.ForEach([](CalendarSession& session){session.CancelEditor();});
+                    ui::WallpaperPageCommand releasePreview;releasePreview.action=ui::WallpaperAction::EndPreview;
+                    wallpaper.HandlePage(releasePreview);
+                    account.HandleWallpaper({ui::WallpaperAction::EndStats});
+                }
+                visible=false;ready=false;dynamicIsland.SetToolsVisible(false);dynamicIsland.ReleasePreview();radial.CancelCapture();dock.Refresh();
             }
             // WebView Run consumes its own WM_QUIT and releases all COM ownership.
             // Retain this same native composition until its final widget closes.
@@ -1659,6 +1693,27 @@ int RunDesktopApplication(HINSTANCE instance){
         }
     }
     options.wallpaperOptions.root=lume::platform::windows::GetWallpaperRootPath(wallpaperDirectory);
+#ifdef LUME_LITE_BUILD
+    // Lite builds keep the linked session types for ABI/source compatibility,
+    // but never start them or ship their external runtimes.
+    options.radialVisible=false;
+    options.notesVisible=false;
+    options.minimizeVisible=false;
+    options.musicLibrary.root.clear();
+    options.musicDesktop.path.clear();
+    options.notesPath.clear();
+    options.notesWidgetPath.clear();
+    options.musicAccounts.root.clear();
+    options.musicFonts.root.clear();
+    options.musicBackground.root.clear();
+    options.musicBackground.statePath.clear();
+    options.music.executable.clear();
+    options.wallpaperOptions.root.clear();
+    options.wallpaperOptions.executable.clear();
+    options.taskbarPaths.stateFile.clear();
+    options.taskbarPaths.cacheRoot.clear();
+    options.taskbarPaths.payloadRoot.clear();
+#endif
     int result=1;
     {lume::shell::DesktopApplication app(instance,std::move(options));result=app.Run();}
     lume::platform::windows::diag::Log("app","exited, code "+std::to_string(result));
