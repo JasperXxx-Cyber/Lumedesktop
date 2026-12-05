@@ -6,6 +6,15 @@
 #include <cstring>
 #include <vector>
 
+// Some hosted Windows SDK images omit the CNG curve25519 aliases while still
+// shipping the underlying provider. Keep source compatibility with both SDKs.
+#ifndef BCRYPT_ECDH_ALGORITHM
+#define BCRYPT_ECDH_ALGORITHM L"ECDH"
+#endif
+#ifndef BCRYPT_ECC_CURVE_NAME
+#define BCRYPT_ECC_CURVE_NAME L"ECCCurveName"
+#endif
+
 namespace lume::music::auth {
 namespace {
 constexpr std::size_t MaxInput = 1024 * 1024;
