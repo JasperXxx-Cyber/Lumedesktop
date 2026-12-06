@@ -37,10 +37,22 @@ jobs:
           foreach ($name in @('configure.log', 'build.log')) {
             $path = Join-Path $run.FullName $name
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-            $text = (Get-Content -LiteralPath $path -Tail 60) -join "`n"
-            $text = $text -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
-            Write-Output "::error title=$name::$text"
+            $lines = Get-Content -LiteralPath $path
+            $hits = @($lines | Select-String -Pattern 'error|fatal|LNK[0-9]+|MSB[0-9]+' | Select-Object -Last 20)
+            foreach ($hit in $hits) {
+              $text = [string]$hit.Line
+              $text = $text -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+              Write-Output "::error title=$name::$text"
+            }
           }
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lite-build-logs
+          path: build-artifacts/native-rebuild/package-lite/*/*.log
+          if-no-files-found: warn
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
