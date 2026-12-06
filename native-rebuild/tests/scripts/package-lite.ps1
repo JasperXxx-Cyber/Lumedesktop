@@ -25,12 +25,15 @@ $buildLog = Join-Path $packageRoot 'build.log'
 
 & cmake --preset windows-release -S $nativeRoot -DLUME_LITE_BUILD=ON *> $configureLog
 if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $configureLog -Tail 80; throw 'Lite configure failed.' }
-& cmake --build $releaseRoot --target LumeShell LumeLauncher --parallel 5 *> $buildLog
+& cmake --build $releaseRoot --target LumeShell LumeLauncher LumeIconHost --parallel 5 *> $buildLog
 if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $buildLog -Tail 100; throw 'Lite build failed.' }
 
 $products = @(
     'LumeShell.exe',
     'LumeLauncher.exe',
+    # Dock and Launchpad extract icons through this out-of-process helper.
+    # Without it every Dock slot renders as an empty placeholder.
+    'LumeIconHost.exe',
     'LumeGlass.dll',
     'LumeGlass.NOTICE',
     'WebView2Loader.dll',
