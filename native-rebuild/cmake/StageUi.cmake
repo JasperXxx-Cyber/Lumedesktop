@@ -30,9 +30,11 @@ foreach(relative IN LISTS ui_files)
   if(relative STREQUAL "dynamic-island-preview.html" OR relative STREQUAL "build-config.js")
     continue()
   endif()
-  if(LITE_BUILD AND relative MATCHES "^music-|^wallpaper|^assets/music/|^assets/wallpapers?/")
-    continue()
-  endif()
+  # Lite build keeps every UI source file intact: app.js statically imports
+  # music/wallpaper modules, and removing any of them breaks the whole ES module
+  # graph so the page never posts Ready (startup timeout 0x800705B4).
+  # Feature removal is enforced at runtime via build-config.js + lifecycle gating,
+  # and heavy runtime binaries are excluded by the installer instead.
   if(relative MATCHES "${ui_development_directories}" OR relative MATCHES "\\.test\\.|^music-(visualizers|background|effects|material)/(.*/)?(source|src)/|^music-visualizers/reference/contracts\\.js$")
     continue()
   endif()
