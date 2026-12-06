@@ -343,6 +343,16 @@ void ApplyTaskbarRuntimeState(SelfCheck& check, const nlohmann::json& modules) {
 
 std::vector<SelfCheck> RunSelfChecks(const fs::path& installDirectory, const nlohmann::json& modules) {
     std::vector<SelfCheck> checks;
+#ifdef LUME_LITE_BUILD
+    // The lite installer deliberately omits the wallpaper, music, taskbar and
+    // legacy helper runtimes. Their absence is expected, not a broken install.
+    checks.push_back({"runtime", CheckStatus::Ok, "运行库（msvcp140 等）", "精简版静态链接运行库，无需独立文件", {}});
+    checks.push_back({"wallpaper", CheckStatus::Ok, "动态壁纸播放器", "精简版未包含动态壁纸", {}});
+    checks.push_back({"helpers", CheckStatus::Ok, "辅助程序", "精简版未包含音乐与图标辅助程序", {}});
+    checks.push_back({"gpu-decode", CheckStatus::Ok, "壁纸显卡解码", "精简版未包含动态壁纸", {}});
+    checks.push_back({"taskbar", CheckStatus::Ok, "任务栏美化", "精简版未包含任务栏组件", {}});
+    return checks;
+#endif
     const auto guard = [&](SelfCheck (*run)(const fs::path&), const char* id, const char* title) {
         try { checks.push_back(run(installDirectory)); }
         catch (...) { checks.push_back({id, CheckStatus::Unknown, title, "检查时出错", {}}); }

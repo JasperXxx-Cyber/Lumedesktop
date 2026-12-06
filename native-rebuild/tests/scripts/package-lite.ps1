@@ -59,6 +59,35 @@ if (Test-Path -LiteralPath $licenseRoot) {
     Copy-Item -Path (Join-Path $licenseRoot '*') -Destination $licenseDestination -Recurse
 }
 
+$webViewManifestPath = Join-Path $nativeRoot 'packaging\webview2-runtime.json'
+$webViewManifest = Get-Content -LiteralPath $webViewManifestPath -Raw | ConvertFrom-Json
+if ($webViewManifest.architecture -ne 'bootstrapper' -or
+    $webViewManifest.installerFile -ne 'MicrosoftEdgeWebView2Setup.exe' -or
+    $webViewManifest.url -notmatch '^https://go\.microsoft\.com/' -or
+    $webViewManifest.sha256 -notmatch '^[A-F0-9]{64}$') {
+    throw 'Invalid WebView2 runtime provenance manifest'
+}
+$webViewRuntimeRoot = Join-Path $repoRoot 'build-artifacts\dependencies\webview2-runtime'
+$webViewRuntimeInstaller = Join-Path $webViewRuntimeRoot $webViewManifest.installerFile
+if (-not (Test-Path -LiteralPath $webViewRuntimeInstaller -PathType Leaf)) {
+    New-Item -ItemType Directory -Force -Path $webViewRuntimeRoot | Out-Null
+    $download = $webViewRuntimeInstaller + '.download-' + [guid]::NewGuid().ToString('N')
+    try {
+        Invoke-WebRequest -Uri $webViewManifest.url -OutFile $download -UseBasicParsing
+        $signature = Get-AuthenticodeSignature -FilePath $download
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
+            throw 'Downloaded WebView2 runtime installer is not signed by Microsoft Corporation'
+        }
+        Move-Item -LiteralPath $download -Destination $webViewRuntimeInstaller
+    } finally {
+        if (Test-Path -LiteralPath $download -PathType Leaf) { Remove-Item -LiteralPath $download -Force }
+    }
+}
+if ((Get-FileHash -LiteralPath $webViewRuntimeInstaller -Algorithm SHA256).Hash -ne $webViewManifest.sha256) {
+    throw 'Unexpected WebView2 runtime installer hash'
+}
+Copy-Item -LiteralPath $webViewRuntimeInstaller -Destination (Join-Path $stage $webViewManifest.installerFile)
+
 $uiRoot = Join-Path $releaseRoot 'ui'
 $manifest = Join-Path $uiRoot 'payload-manifest.txt'
 if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw 'Missing staged UI payload manifest.' }
@@ -108,6 +137,7 @@ $isccArguments = @(
     "/DOutputDir=$outputRoot",
     "/DOutputBaseFilename=$([IO.Path]::GetFileNameWithoutExtension($outputName))",
     "/DIconFile=$icon",
+    "/DWebView2RuntimeInstallerFile=$webViewRuntimeInstaller",
     $iss
 )
 if ($VerificationMode -eq 'Quick') { $isccArguments += '/DLumeParallelCompression=1' }
