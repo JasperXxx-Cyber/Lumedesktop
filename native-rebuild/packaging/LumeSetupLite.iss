@@ -28,8 +28,13 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseFilename}
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\LumeShell.exe
-Compression=lzma2/solid
+Compression=lzma2/ultra64
 SolidCompression=yes
+#ifdef LumeParallelCompression
+LZMANumBlockThreads=3
+LZMABlockSize=196608
+LZMAUseSeparateProcess=yes
+#endif
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 PrivilegesRequired=admin
