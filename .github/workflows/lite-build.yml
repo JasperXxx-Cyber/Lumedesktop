@@ -26,6 +26,22 @@ jobs:
         shell: pwsh
         run: ./native-rebuild/tests/scripts/package-lite.ps1 -OutputDirectory ./artifacts -VerificationMode Quick
 
+      - name: Publish build diagnostics
+        if: failure()
+        shell: pwsh
+        run: |
+          $root = 'build-artifacts/native-rebuild/package-lite'
+          $run = Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $run) { Write-Output '::error::No package-lite log directory was created.'; exit 0 }
+          foreach ($name in @('configure.log', 'build.log')) {
+            $path = Join-Path $run.FullName $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+            $text = (Get-Content -LiteralPath $path -Tail 60) -join "`n"
+            $text = $text -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Output "::error title=$name::$text"
+          }
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
